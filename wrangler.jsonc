@@ -3,5 +3,11 @@
   "compatibility_date": "2026-12-16",
   "assets": {
     "directory": "./public"
-  }
+  },
+  "routes": [
+    {
+      "pattern": "passagens.byabreu.dev",
+      "custom_domain": true
+    }
+  ]
 }
