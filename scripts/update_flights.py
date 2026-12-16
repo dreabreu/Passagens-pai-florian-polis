@@ -57,7 +57,7 @@ def policy(lines):
     if re.search(r"free personal item|personal item.*free|personal item included",low): personal="Incluído; dimensões a confirmar"
     if re.search(r"no (free )?carry[- ]on|carry[- ]on.*(fee|not included)",low): cabin="Não incluída ou sujeita a cobrança; verificar tarifa"
     elif re.search(r"free carry[- ]on|carry[- ]on.*free|carry[- ]on included",low): cabin="Incluída; peso a confirmar"
-    if re.search(r"(?:no checked bags|checked baggage for a fee|checked bag.*not included)",low): checked="Não incluída ou sujeita a cobrança"
+    if re.search(r"(?:no checked bags|checked baggage for a fee|checked bag.*not included)",low): checked="Não incluída ou indisponível nesta tarifa; verificar"
     if re.search(r"(?:checked bag[^;]*free|free checked bag)",low):
         checked="Incluída; "+("até 23 kg" if "23 kg" in low else "peso e quantidade a confirmar")
     for line in lines:
@@ -86,6 +86,12 @@ def make_offer(out,back,option,booking,params):
         for k,label in (("departing","Ida"),("returning","Volta")):
             if isinstance(parts.get(k),list):
                 note+=label+" (informação geral do itinerário, não necessariamente desta tarifa): "+ "; ".join(str(x) for x in parts[k])+". "
+    fee_display=None
+    if ft:
+        if re.fullmatch(r"[0-9]+(?:\.[0-9]{1,2})?",ft):
+            fee_display=money(float(ft))+" · primeira mala"
+        elif re.fullmatch(r"(?:R\$|BRL)\s*[\d.,]+",ft):
+            fee_display=ft+" · primeira mala"
     key=hashlib.sha256(("|".join(str(x.get("flight_number",""))+str(x.get("departure_airport",{}).get("time","")) for x in fs+bs)+"|"+seller+"|"+title).encode()).hexdigest()[:16]
     query="Flights from "+o+" to "+t+" departing "+od+" returning "+rd+" for 2 adults and 1 child"
     source="https://www.google.com/travel/flights?q="+urllib.parse.quote(query)+"&curr=BRL&hl=pt-BR"
@@ -96,7 +102,7 @@ def make_offer(out,back,option,booking,params):
       "tag":title,"note":"Preço pesquisado para 2 adultos e 1 criança; média por viajante, não tarifa individual. Ida: "+describe_flights(fs)+". Volta: "+describe_flights(bs)+". Chegada ao Brasil: "+date(bs[-1],"arrival")+". Operadora: conforme identificação da fonte; codeshare a confirmar.",
       "source":source,"quotedOn":STAMP,"status":"Consulta API · opção de reserva localizada","personalItem":pp,"cabinBag":cb,"checkedBag":ch,"checkedBagPriceLabel":ch,
       "bagFeeStatus":"Informação da opção de reserva; peso e sentido a confirmar" if ft else "Preço adicional de 23 kg não confirmado",
-      "bagFeeNote":note,"bagEstimateSource":source}
+      "bagFeeNote":note,"bagFeeDisplay":fee_display,"bagEstimateSource":source}
 def parse_html(h):
     m=re.search(r'(<script[^>]*id="reportData"[^>]*>)(.*?)(</script>)',h,re.S)
     if not m: raise RuntimeError("JSON do relatório ausente")
