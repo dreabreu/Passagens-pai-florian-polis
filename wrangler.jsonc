@@ -9,5 +9,7 @@
       "pattern": "passagens.byabreu.dev",
       "custom_domain": true
     }
-  ]
+  ],
+  "workers_dev": true,
+  "preview_urls": false
 }
