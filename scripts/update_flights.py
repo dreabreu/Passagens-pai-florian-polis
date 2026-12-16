@@ -26,7 +26,10 @@ def api(params):
     r=request("search.json",{"engine":"google_flights","currency":"BRL","hl":"en","gl":"br","type":1,"travel_class":1,"adults":2,"children":1,**params})
     if r.get("error"):
         if "no results" in str(r["error"]).lower() or "haven't returned" in str(r["error"]).lower(): return {}
-        raise RuntimeError("SerpApi retornou erro; consulte o painel do fornecedor")
+        msg=str(r["error"]).replace(KEY,"[redacted]")
+        msg=re.sub(r'https?://\S+','[URL omitida]',msg)
+        msg=re.sub(r'(?i)(api[_ -]?key\s*[=:]\s*)\S+',r'\1[redacted]',msg)
+        raise RuntimeError("SerpApi: "+msg[:350])
     if r.get("search_metadata",{}).get("status") not in (None,"Success"):
         raise RuntimeError("Pesquisa não concluída")
     return r
@@ -128,9 +131,16 @@ def main():
         od,rd=pairs[(offset+i)%len(pairs)]
         origins=("FLN,NVT,JOI,CWB" if i<2 else "FLN,POA,GRU,VCP")
         if i==0: origins="FLN"
-        p={"departure_id":origins,"arrival_id":"LIS,OPO,FAO","outbound_date":od,"return_date":rd}
-        for o in priced(api(p))[:8]:
+        p={"departure_id":origins,"arrival_id":"LIS" if i==0 else "LIS,OPO,FAO","outbound_date":od,"return_date":rd}
+        try:
+            results=api(p)
+        except RuntimeError as err:
+            print("Consulta "+origins+" / "+p["arrival_id"]+": "+str(err),file=sys.stderr)
+            if "limit" in str(err).lower() or "credits" in str(err).lower() or "api key" in str(err).lower(): raise
+            continue
+        for o in priced(results)[:8]:
             if o.get("departure_token"): candidates.append((o,p))
+    if not candidates: raise RuntimeError("Nenhum voo com token de seleção; ver mensagens de cada consulta.")
     candidates.sort(key=lambda x:x[0]["price"])
     chosen=[]; seen=set()
     # Reserve one place for a direct FLN itinerary, if available.
